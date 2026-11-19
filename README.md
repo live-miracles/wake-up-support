@@ -6,7 +6,6 @@ _Wake-on-LAN and IPMI power control for local systems._
 
 [![Release](https://img.shields.io/github/v/release/live-miracles/wake-up-support?color=ffb020)](https://github.com/live-miracles/wake-up-support/releases/latest)
 [![CI](https://github.com/live-miracles/wake-up-support/actions/workflows/ci.yml/badge.svg)](https://github.com/live-miracles/wake-up-support/actions/workflows/ci.yml)
-[![Downloads](https://img.shields.io/github/downloads/live-miracles/wake-up-support/total?color=2ea44f)](https://github.com/live-miracles/wake-up-support/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 ![Platform: Windows](https://img.shields.io/badge/platform-Windows-0078d4?logo=windows&logoColor=white)
 [![Website](https://img.shields.io/badge/website-live--miracles.github.io-blue.svg)](https://live-miracles.github.io/projects/wake-up-support/)
