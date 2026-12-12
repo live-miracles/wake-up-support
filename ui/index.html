@@ -72,7 +72,7 @@
             >
               Add System
             </h2>
-            <p class="mt-1 text-sm text-ink-subtle">
+            <p id="system-modal-subtitle" class="mt-1 text-sm text-ink-subtle">
               Use the directed broadcast address for your subnet, for example
               <span class="font-mono">192.168.154.255</span>.
             </p>
@@ -135,7 +135,7 @@
             </fieldset>
           </div>
 
-          <p class="text-sm text-ink-subtle">
+          <p id="system-modal-hint" class="text-sm text-ink-subtle">
             Wake-on-LAN also needs to be enabled in BIOS/UEFI and network
             adapter settings for each target system.
           </p>
@@ -529,6 +529,27 @@
               WOL
             </button>
             <button
+              id="add-tvu-btn"
+              class="btn btn-outline btn-sm"
+              title="Add TVU Receiver"
+              aria-label="Add TVU Receiver"
+            >
+              <svg
+                aria-hidden="true"
+                class="h-4 w-4"
+                fill="none"
+                stroke="currentColor"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2"
+                viewBox="0 0 24 24"
+              >
+                <path d="M12 5v14" />
+                <path d="M5 12h14" />
+              </svg>
+              TVU
+            </button>
+            <button
               id="add-aja-btn"
               class="btn btn-primary btn-sm"
               title="Add AJA Bridge Live"
@@ -593,6 +614,9 @@
                   <button id="empty-add-wol-btn" class="btn btn-outline btn-sm">
                     Add WOL system
                   </button>
+                  <button id="empty-add-tvu-btn" class="btn btn-outline btn-sm">
+                    Add TVU Receiver
+                  </button>
                   <button id="empty-add-aja-btn" class="btn btn-primary btn-sm">
                     Add AJA Bridge Live
                   </button>
@@ -623,6 +647,32 @@
                     </tr>
                   </thead>
                   <tbody id="aja-table"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div id="tvu-section">
+              <div class="mb-2.5 flex items-center gap-2">
+                <h2 class="text-sm font-semibold tracking-tight">
+                  TVU Receivers
+                </h2>
+                <span id="tvu-count" class="count-badge">0</span>
+              </div>
+              <div class="panel overflow-x-auto">
+                <table class="table">
+                  <thead>
+                    <tr>
+                      <th class="w-10"></th>
+                      <th class="w-1">#</th>
+                      <th class="w-1"></th>
+                      <th>Name</th>
+                      <th>MAC Address / Seen</th>
+                      <th>IP Address</th>
+                      <th>Broadcast:Port</th>
+                      <th class="w-1"></th>
+                    </tr>
+                  </thead>
+                  <tbody id="tvu-table"></tbody>
                 </table>
               </div>
             </div>

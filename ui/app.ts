@@ -8,6 +8,18 @@ type WolSystemEntry = {
   port: number;
 };
 
+type TvuSystemEntry = {
+  id: string;
+  type: "tvu";
+  name: string;
+  macAddress: string;
+  ipAddress?: string;
+  broadcastAddress: string;
+  port: number;
+};
+
+type WolBasedSystemEntry = WolSystemEntry | TvuSystemEntry;
+
 type AjaSystemEntry = {
   id: string;
   type: "aja-ipmi";
@@ -18,8 +30,11 @@ type AjaSystemEntry = {
   password: string;
 };
 
-type SystemEntry = WolSystemEntry | AjaSystemEntry;
-type SystemDraft = Omit<WolSystemEntry, "id"> | Omit<AjaSystemEntry, "id">;
+type SystemEntry = WolBasedSystemEntry | AjaSystemEntry;
+type SystemDraft =
+  | Omit<WolSystemEntry, "id">
+  | Omit<TvuSystemEntry, "id">
+  | Omit<AjaSystemEntry, "id">;
 
 export {};
 
@@ -98,7 +113,7 @@ type ValidationResult = {
 };
 
 type Api = {
-  wakeSystems: (requests: WolSystemEntry[]) => Promise<ActionResult[]>;
+  wakeSystems: (requests: WolBasedSystemEntry[]) => Promise<ActionResult[]>;
   powerOnAja: (requests: AjaSystemEntry[]) => Promise<ActionResult[]>;
   powerOffAja: (requests: AjaSystemEntry[]) => Promise<ActionResult[]>;
   checkAjaStatuses: (requests: AjaSystemEntry[]) => Promise<AjaStatusResult[]>;
@@ -142,6 +157,7 @@ const deleteConfirmModal = document.getElementById(
   "delete-confirm-modal",
 ) as HTMLDialogElement;
 const systemModalTitle = document.getElementById("system-modal-title")!;
+const systemModalHint = document.getElementById("system-modal-hint")!;
 const ajaModalTitle = document.getElementById("aja-modal-title")!;
 const homeViewBtn = document.getElementById(
   "home-view-btn",
@@ -155,6 +171,7 @@ const showDocsBtn = document.getElementById(
 const addSystemBtn = document.getElementById(
   "add-system-btn",
 ) as HTMLButtonElement;
+const addTvuBtn = document.getElementById("add-tvu-btn") as HTMLButtonElement;
 const addAjaBtn = document.getElementById("add-aja-btn") as HTMLButtonElement;
 const showLogBtn = document.getElementById("show-log-btn") as HTMLButtonElement;
 const scanNetworkBtn = document.getElementById(
@@ -215,6 +232,9 @@ const cancelAjaEditBtn = document.getElementById(
 const systemsTable = document.getElementById(
   "systems-table",
 ) as HTMLTableSectionElement;
+const tvuTable = document.getElementById(
+  "tvu-table",
+) as HTMLTableSectionElement;
 const ajaTable = document.getElementById(
   "aja-table",
 ) as HTMLTableSectionElement;
@@ -222,9 +242,11 @@ const homeView = document.getElementById("home-view")!;
 const scanView = document.getElementById("scan-view")!;
 const logsView = document.getElementById("logs-view")!;
 const wolSection = document.getElementById("wol-section")!;
+const tvuSection = document.getElementById("tvu-section")!;
 const ajaSection = document.getElementById("aja-section")!;
 const homeEmpty = document.getElementById("home-empty")!;
 const ajaCount = document.getElementById("aja-count")!;
+const tvuCount = document.getElementById("tvu-count")!;
 const wolCount = document.getElementById("wol-count")!;
 const logList = document.getElementById("log-list")!;
 const scanSummary = document.getElementById("scan-summary")!;
@@ -250,6 +272,7 @@ const successTimers = new WeakMap<HTMLElement, number>();
 let statusCheckInProgress = false;
 let draggedSystemId: string | null = null;
 let draggedSystemType: SystemEntry["type"] | null = null;
+let systemModalType: WolBasedSystemEntry["type"] = "wol";
 let activeView: AppView = "home";
 
 function loadSystems(): SystemEntry[] {
@@ -270,6 +293,14 @@ function loadSystems(): SystemEntry[] {
 
 function isWolSystem(system: SystemEntry): system is WolSystemEntry {
   return system.type === "wol";
+}
+
+function isTvuSystem(system: SystemEntry): system is TvuSystemEntry {
+  return system.type === "tvu";
+}
+
+function isWolBasedSystem(system: SystemEntry): system is WolBasedSystemEntry {
+  return system.type === "wol" || system.type === "tvu";
 }
 
 function isAjaSystem(system: SystemEntry): system is AjaSystemEntry {
@@ -324,7 +355,7 @@ function normalizeStoredSystem(value: unknown): SystemEntry | null {
 
   return {
     id: typeof system.id === "string" ? system.id : crypto.randomUUID(),
-    type: "wol",
+    type: system.type === "tvu" ? "tvu" : "wol",
     name: typeof system.name === "string" ? system.name : "",
     macAddress: typeof system.macAddress === "string" ? system.macAddress : "",
     ipAddress: typeof system.ipAddress === "string" ? system.ipAddress : "",
@@ -535,7 +566,7 @@ function getImportedSystems(value: unknown): SystemEntry[] {
 
 function getFormSystem(): SystemDraft {
   return {
-    type: "wol",
+    type: systemModalType,
     name: nameInput.value.trim(),
     macAddress: formatMac(macInput.value),
     ipAddress: ipInput.value.trim() || undefined,
@@ -639,15 +670,38 @@ function showAjaFormValidationError(validationError: ValidationResult) {
   getAjaFieldInput(validationError.fields[0]).focus();
 }
 
-function resetForm() {
+function applySystemModalLabels(
+  type: WolBasedSystemEntry["type"],
+  isEditing = false,
+) {
+  systemModalType = type;
+  const isTvu = type === "tvu";
+  nameInput.placeholder = isTvu ? "TVU Receiver 1" : "Studio 5 Main";
+  systemModalHint.textContent = isTvu
+    ? "Wake-on-LAN requires I219 LAN Power On and PCIE Devices Power On to be enabled in BIOS/UEFI."
+    : "Wake-on-LAN also needs to be enabled in BIOS/UEFI and network adapter settings for each target system.";
+  systemModalTitle.textContent = isEditing
+    ? isTvu
+      ? "Edit TVU Receiver"
+      : "Edit System"
+    : isTvu
+      ? "Add TVU Receiver"
+      : "Add System";
+  saveSystemBtn.textContent = isEditing
+    ? "Save Changes"
+    : isTvu
+      ? "Add TVU"
+      : "Add System";
+}
+
+function resetForm(type: WolBasedSystemEntry["type"] = "wol") {
   editingIdInput.value = "";
   nameInput.value = "";
   macInput.value = "";
   ipInput.value = "";
   broadcastInput.value = DEFAULT_BROADCAST;
   portInput.value = "9";
-  systemModalTitle.textContent = "Add System";
-  saveSystemBtn.textContent = "Add System";
+  applySystemModalLabels(type, false);
   saveSystemBtn.disabled = false;
   cancelEditBtn.disabled = false;
   clearSystemFormValidation();
@@ -713,15 +767,19 @@ function showAlert(
 
 function render() {
   systemsTable.innerHTML = "";
+  tvuTable.innerHTML = "";
   ajaTable.innerHTML = "";
 
   const ajaSystems = systems.filter(isAjaSystem);
+  const tvuSystems = systems.filter(isTvuSystem);
   const wolSystems = systems.filter(isWolSystem);
 
   ajaSection.classList.toggle("hidden", ajaSystems.length === 0);
+  tvuSection.classList.toggle("hidden", tvuSystems.length === 0);
   wolSection.classList.toggle("hidden", wolSystems.length === 0);
   homeEmpty.classList.toggle("hidden", systems.length > 0);
   ajaCount.textContent = String(ajaSystems.length);
+  tvuCount.textContent = String(tvuSystems.length);
   wolCount.textContent = String(wolSystems.length);
 
   for (const [index, system] of ajaSystems.entries()) {
@@ -794,17 +852,29 @@ function render() {
     ajaTable.appendChild(tr);
   }
 
+  for (const [index, system] of tvuSystems.entries()) {
+    tvuTable.appendChild(renderWolRow(system, index));
+  }
+
   for (const [index, system] of wolSystems.entries()) {
-    const status = systemStatuses.get(system.id);
-    const macStatus = status?.macStatus ?? "unknown";
-    const ipStatus = status?.ipStatus ?? "unknown";
-    const warningText = getMappingWarnings(system, status).join(". ");
-    const escapedWarningText = escapeHtml(warningText);
-    const ipTextClass = warningText ? "text-warning" : "";
-    const tr = document.createElement("tr");
-    tr.className = "transition-all duration-500 ease-out";
-    tr.dataset.id = system.id;
-    tr.innerHTML = `
+    systemsTable.appendChild(renderWolRow(system, index));
+  }
+}
+
+function renderWolRow(
+  system: WolBasedSystemEntry,
+  index: number,
+): HTMLTableRowElement {
+  const status = systemStatuses.get(system.id);
+  const macStatus = status?.macStatus ?? "unknown";
+  const ipStatus = status?.ipStatus ?? "unknown";
+  const warningText = getMappingWarnings(system, status).join(". ");
+  const escapedWarningText = escapeHtml(warningText);
+  const ipTextClass = warningText ? "text-warning" : "";
+  const tr = document.createElement("tr");
+  tr.className = "transition-all duration-500 ease-out";
+  tr.dataset.id = system.id;
+  tr.innerHTML = `
             <td>
                 <button class="drag-handle btn btn-square btn-ghost btn-xs cursor-grab active:cursor-grabbing" data-id="${system.id}" draggable="true" title="Drag to reorder" aria-label="Drag to reorder">
                     <svg aria-hidden="true" class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24">
@@ -871,8 +941,7 @@ function render() {
                 </div>
             </td>
         `;
-    systemsTable.appendChild(tr);
-  }
+  return tr;
 }
 
 function getStatusDotBaseClass(status: SystemStatus) {
@@ -958,7 +1027,7 @@ function getMappingWarnings(
   system: SystemEntry,
   status: SystemStatusResult | undefined,
 ) {
-  if (!status || !isWolSystem(system)) return [];
+  if (!status || !isWolBasedSystem(system)) return [];
 
   const warnings: string[] = [];
   const normalizedMac = normalizeMac(system.macAddress);
@@ -986,7 +1055,7 @@ function isScanDeviceAdded(device: NetworkScanDevice) {
   const normalizedDeviceMac = normalizeMac(device.macAddress);
 
   return systems
-    .filter(isWolSystem)
+    .filter(isWolBasedSystem)
     .some(
       (system) =>
         normalizeMac(system.macAddress) === normalizedDeviceMac &&
@@ -1415,7 +1484,7 @@ async function scanLocalNetwork() {
 }
 
 async function wakeEntries(
-  entries: WolSystemEntry[],
+  entries: WolBasedSystemEntry[],
   wakeButtons: HTMLButtonElement[] = [],
 ) {
   if (entries.length === 0) {
@@ -1579,7 +1648,11 @@ ajaForm.addEventListener("submit", (event) => {
 });
 
 addSystemBtn.addEventListener("click", () => {
-  resetForm();
+  resetForm("wol");
+  openSystemModal();
+});
+addTvuBtn.addEventListener("click", () => {
+  resetForm("tvu");
   openSystemModal();
 });
 addAjaBtn.addEventListener("click", () => {
@@ -1589,6 +1662,9 @@ addAjaBtn.addEventListener("click", () => {
 document
   .getElementById("empty-add-wol-btn")!
   .addEventListener("click", () => addSystemBtn.click());
+document
+  .getElementById("empty-add-tvu-btn")!
+  .addEventListener("click", () => addTvuBtn.click());
 document
   .getElementById("empty-add-aja-btn")!
   .addEventListener("click", () => addAjaBtn.click());
@@ -1652,15 +1728,15 @@ scanTable.addEventListener("click", (event) => {
   ipInput.value = button.dataset.ip ?? "";
   broadcastInput.value = getBroadcastAddress(button.dataset.ip ?? "");
   portInput.value = "9";
-  systemModalTitle.textContent = "Add System";
-  saveSystemBtn.textContent = "Add System";
+  applySystemModalLabels("wol", false);
   openSystemModal();
 });
 
 setupDragReordering(ajaTable, "aja-ipmi");
+setupDragReordering(tvuTable, "tvu");
 setupDragReordering(systemsTable, "wol");
 
-systemsTable.addEventListener("click", async (event) => {
+async function handleWolTableClick(event: MouseEvent) {
   const target = event.target as HTMLElement;
   const button = target.closest("button");
   if (!button) return;
@@ -1669,19 +1745,18 @@ systemsTable.addEventListener("click", async (event) => {
   const system = systems.find((entry) => entry.id === id);
   if (!id || !system) return;
 
-  if (button.classList.contains("wake-one") && isWolSystem(system)) {
+  if (button.classList.contains("wake-one") && isWolBasedSystem(system)) {
     wakeEntries([system], [button as HTMLButtonElement]);
   }
 
-  if (button.classList.contains("edit-one") && isWolSystem(system)) {
+  if (button.classList.contains("edit-one") && isWolBasedSystem(system)) {
     editingIdInput.value = system.id;
     nameInput.value = system.name;
     macInput.value = system.macAddress;
     ipInput.value = system.ipAddress ?? "";
     broadcastInput.value = system.broadcastAddress;
     portInput.value = String(system.port);
-    systemModalTitle.textContent = "Edit System";
-    saveSystemBtn.textContent = "Save Changes";
+    applySystemModalLabels(system.type, true);
     openSystemModal();
   }
 
@@ -1709,7 +1784,10 @@ systemsTable.addEventListener("click", async (event) => {
     row.classList.add("system-row-removing");
     window.setTimeout(removeSystem, DELETE_ANIMATION_MS);
   }
-});
+}
+
+systemsTable.addEventListener("click", handleWolTableClick);
+tvuTable.addEventListener("click", handleWolTableClick);
 
 ajaTable.addEventListener("click", async (event) => {
   const target = event.target as HTMLElement;
@@ -1777,7 +1855,7 @@ document.getElementById("clear-log-btn")!.addEventListener("click", () => {
 async function refreshStatuses(showResultAlert = false): Promise<string[]> {
   if (statusCheckInProgress) return [];
 
-  const wolSystems = systems.filter(isWolSystem);
+  const wolSystems = systems.filter(isWolBasedSystem);
   const ajaSystems = systems.filter(isAjaSystem);
 
   if (wolSystems.length === 0 && ajaSystems.length === 0) {
