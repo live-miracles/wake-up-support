@@ -19,6 +19,12 @@ type AjaStatusRequest = AjaPowerRequest & {
   id: string;
 };
 
+type TvuPowerOffRequest = {
+  name: string;
+  ipAddress?: string;
+  sshUser?: string;
+};
+
 type SystemStatusRequest = {
   id: string;
   ipAddress?: string;
@@ -32,6 +38,8 @@ contextBridge.exposeInMainWorld("api", {
     ipcRenderer.invoke("power-on-aja", requests),
   powerOffAja: (requests: AjaPowerRequest[]) =>
     ipcRenderer.invoke("power-off-aja", requests),
+  powerOffTvu: (requests: TvuPowerOffRequest[]) =>
+    ipcRenderer.invoke("power-off-tvu", requests),
   checkAjaStatuses: (requests: AjaStatusRequest[]) =>
     ipcRenderer.invoke("check-aja-statuses", requests),
   checkSystemStatuses: (systems: SystemStatusRequest[]) =>

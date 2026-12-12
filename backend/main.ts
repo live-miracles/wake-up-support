@@ -13,6 +13,7 @@ import {
   type AjaPowerRequest,
   type AjaStatusRequest,
 } from "./aja-ipmi.js";
+import { powerOffTvuReceiver, type TvuPowerOffRequest } from "./tvu-ssh.js";
 import { sendWakeOnLan, type WakeRequest } from "./wake-on-lan.js";
 
 const { autoUpdater } = updater;
@@ -78,6 +79,10 @@ ipcMain.handle("power-on-aja", async (_, requests: AjaPowerRequest[]) => {
 
 ipcMain.handle("power-off-aja", async (_, requests: AjaPowerRequest[]) => {
   return Promise.all(requests.map((request) => powerOffAjaBridge(request)));
+});
+
+ipcMain.handle("power-off-tvu", async (_, requests: TvuPowerOffRequest[]) => {
+  return Promise.all(requests.map((request) => powerOffTvuReceiver(request)));
 });
 
 ipcMain.handle(

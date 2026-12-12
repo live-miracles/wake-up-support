@@ -16,6 +16,7 @@ type TvuSystemEntry = {
   ipAddress?: string;
   broadcastAddress: string;
   port: number;
+  sshUser?: string;
 };
 
 type WolBasedSystemEntry = WolSystemEntry | TvuSystemEntry;
@@ -116,6 +117,7 @@ type Api = {
   wakeSystems: (requests: WolBasedSystemEntry[]) => Promise<ActionResult[]>;
   powerOnAja: (requests: AjaSystemEntry[]) => Promise<ActionResult[]>;
   powerOffAja: (requests: AjaSystemEntry[]) => Promise<ActionResult[]>;
+  powerOffTvu: (requests: TvuSystemEntry[]) => Promise<ActionResult[]>;
   checkAjaStatuses: (requests: AjaSystemEntry[]) => Promise<AjaStatusResult[]>;
   checkSystemStatuses: (
     systems: SystemStatusRequest[],
@@ -197,6 +199,10 @@ const broadcastInput = document.getElementById(
   "broadcast-input",
 ) as HTMLInputElement;
 const portInput = document.getElementById("port-input") as HTMLInputElement;
+const sshUserField = document.getElementById("ssh-user-field")!;
+const sshUserInput = document.getElementById(
+  "ssh-user-input",
+) as HTMLInputElement;
 const ajaForm = document.getElementById("aja-form") as HTMLFormElement;
 const editingAjaIdInput = document.getElementById(
   "editing-aja-id",
@@ -364,6 +370,10 @@ function normalizeStoredSystem(value: unknown): SystemEntry | null {
         ? system.broadcastAddress
         : DEFAULT_BROADCAST,
     port: Number(system.port) || 9,
+    ...(system.type === "tvu" &&
+    typeof (system as { sshUser?: unknown }).sshUser === "string"
+      ? { sshUser: (system as { sshUser: string }).sshUser }
+      : {}),
   };
 }
 
@@ -565,13 +575,25 @@ function getImportedSystems(value: unknown): SystemEntry[] {
 }
 
 function getFormSystem(): SystemDraft {
-  return {
-    type: systemModalType,
+  const base = {
     name: nameInput.value.trim(),
     macAddress: formatMac(macInput.value),
     ipAddress: ipInput.value.trim() || undefined,
     broadcastAddress: broadcastInput.value.trim(),
     port: Number(portInput.value),
+  };
+
+  if (systemModalType === "tvu") {
+    return {
+      ...base,
+      type: "tvu",
+      sshUser: sshUserInput.value.trim() || "root",
+    };
+  }
+
+  return {
+    ...base,
+    type: "wol",
   };
 }
 
@@ -676,9 +698,10 @@ function applySystemModalLabels(
 ) {
   systemModalType = type;
   const isTvu = type === "tvu";
+  sshUserField.classList.toggle("hidden", !isTvu);
   nameInput.placeholder = isTvu ? "TVU Receiver 1" : "Studio 5 Main";
   systemModalHint.textContent = isTvu
-    ? "Wake-on-LAN requires I219 LAN Power On and PCIE Devices Power On to be enabled in BIOS/UEFI."
+    ? "Wake-on-LAN requires I219 LAN Power On and PCIE Devices Power On to be enabled in BIOS/UEFI. Off uses SSH key-based login."
     : "Wake-on-LAN also needs to be enabled in BIOS/UEFI and network adapter settings for each target system.";
   systemModalTitle.textContent = isEditing
     ? isTvu
@@ -701,6 +724,7 @@ function resetForm(type: WolBasedSystemEntry["type"] = "wol") {
   ipInput.value = "";
   broadcastInput.value = DEFAULT_BROADCAST;
   portInput.value = "9";
+  sshUserInput.value = "root";
   applySystemModalLabels(type, false);
   saveSystemBtn.disabled = false;
   cancelEditBtn.disabled = false;
@@ -896,6 +920,11 @@ function renderWolRow(
                         </svg>
                     </span>
                     <button class="btn btn-primary btn-xs wake-one" data-id="${system.id}">On</button>
+                    ${
+                      isTvuSystem(system)
+                        ? `<button class="btn btn-outline btn-xs power-off-tvu" data-id="${system.id}">Off</button>`
+                        : ""
+                    }
                 </div>
             </td>
             <td class="font-medium whitespace-nowrap text-ink">${escapeHtml(system.name)}</td>
@@ -1556,6 +1585,41 @@ async function powerAjaEntries(
   }
 }
 
+async function powerOffTvuEntries(
+  entries: TvuSystemEntry[],
+  powerButtons: HTMLButtonElement[] = [],
+) {
+  if (entries.length === 0) {
+    showAlert("Add a TVU Receiver first.", "error");
+    return;
+  }
+
+  powerButtons.forEach((button) => (button.disabled = true));
+  try {
+    const results = await window.api.powerOffTvu(entries);
+    results.forEach(addLog);
+    window.setTimeout(refreshStatuses, 2000);
+    const failures = results.filter((result) => !result.ok);
+
+    if (failures.length === 0 && powerButtons.length > 0) {
+      powerButtons.forEach(showWakeSuccess);
+      return;
+    }
+
+    showAlert(
+      failures.length === 0
+        ? `Sent shutdown command to ${results.length} TVU receiver(s).`
+        : getFailureAlertMessage(results.length, failures),
+      failures.length === 0 ? "success" : "error",
+      failures.length === 0 ? 3500 : 12000,
+    );
+  } catch (err) {
+    showAlert(err instanceof Error ? err.message : String(err), "error");
+  } finally {
+    powerButtons.forEach((button) => (button.disabled = false));
+  }
+}
+
 function getFailureAlertMessage(total: number, failures: ActionResult[]) {
   const sentCount = total - failures.length;
   const details = failures
@@ -1565,7 +1629,7 @@ function getFailureAlertMessage(total: number, failures: ActionResult[]) {
   return `Sent ${sentCount}, failed ${failures.length}.\n${details}`;
 }
 
-function confirmAjaPowerOff(system: AjaSystemEntry) {
+function confirmPowerOff(system: SystemEntry) {
   if (powerOffConfirmModal.open) return Promise.resolve(false);
 
   powerOffConfirmModal.returnValue = "";
@@ -1749,6 +1813,21 @@ async function handleWolTableClick(event: MouseEvent) {
     wakeEntries([system], [button as HTMLButtonElement]);
   }
 
+  if (button.classList.contains("power-off-tvu") && isTvuSystem(system)) {
+    if (!system.ipAddress) {
+      showAlert(
+        "Set an IP address for this TVU Receiver before shutting it down.",
+        "error",
+      );
+      return;
+    }
+
+    const confirmed = await confirmPowerOff(system);
+    if (!confirmed) return;
+
+    powerOffTvuEntries([system], [button as HTMLButtonElement]);
+  }
+
   if (button.classList.contains("edit-one") && isWolBasedSystem(system)) {
     editingIdInput.value = system.id;
     nameInput.value = system.name;
@@ -1756,6 +1835,9 @@ async function handleWolTableClick(event: MouseEvent) {
     ipInput.value = system.ipAddress ?? "";
     broadcastInput.value = system.broadcastAddress;
     portInput.value = String(system.port);
+    sshUserInput.value = isTvuSystem(system)
+      ? (system.sshUser ?? "root")
+      : "root";
     applySystemModalLabels(system.type, true);
     openSystemModal();
   }
@@ -1803,7 +1885,7 @@ ajaTable.addEventListener("click", async (event) => {
   }
 
   if (button.classList.contains("power-off-aja")) {
-    const confirmed = await confirmAjaPowerOff(system);
+    const confirmed = await confirmPowerOff(system);
     if (!confirmed) return;
 
     powerAjaEntries([system], "off", [button as HTMLButtonElement]);

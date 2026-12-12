@@ -135,6 +135,18 @@
             </fieldset>
           </div>
 
+          <fieldset id="ssh-user-field" class="field hidden">
+            <legend class="field-label">
+              SSH user <em>(for Off / shutdown)</em>
+            </legend>
+            <input
+              id="ssh-user-input"
+              class="input w-full"
+              placeholder="root"
+              autocomplete="off"
+            />
+          </fieldset>
+
           <p id="system-modal-hint" class="text-sm text-ink-subtle">
             Wake-on-LAN also needs to be enabled in BIOS/UEFI and network
             adapter settings for each target system.
