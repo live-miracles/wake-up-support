@@ -8,6 +8,7 @@
 
 - [Dell systems: Wake-on-LAN](2-setup/1-dell-wake-on-lan.md): enable Wake-on-LAN in the BIOS/UEFI and in Windows
 - [AJA Bridge Live: IPMI power control](2-setup/2-aja-bridge-live-ipmi.md): prepare the IPMI user, address and cipher suites over SSH
+- [TVU Receiver & Linux: Wake-on-LAN and SSH](2-setup/3-tvu-receiver-wol-ssh.md): enable BIOS/Linux Wake-on-LAN and configure SSH keys for shutdown
 
 ## Links
 
