@@ -317,6 +317,27 @@
       </div>
     </dialog>
 
+    <dialog id="import-confirm-modal" class="modal">
+      <div class="modal-box modal-sm">
+        <h2 class="text-lg font-semibold tracking-tight">Import Settings?</h2>
+        <p id="import-confirm-text" class="mt-2 text-sm text-ink-subtle">
+          This will replace your current list.
+        </p>
+        <div class="modal-action">
+          <form method="dialog" class="flex gap-2">
+            <button class="btn" value="cancel">Cancel</button>
+            <button
+              id="confirm-import-btn"
+              class="btn btn-error"
+              value="import"
+            >
+              Replace
+            </button>
+          </form>
+        </div>
+      </div>
+    </dialog>
+
     <main class="flex h-full flex-col">
       <header
         class="app-header sticky top-0 z-30 shrink-0 border-b border-line bg-canvas px-5 py-2.5"

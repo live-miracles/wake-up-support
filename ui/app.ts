@@ -270,6 +270,10 @@ const alertBox = document.getElementById("alert")!;
 const alertText = document.getElementById("alert-text")!;
 const powerOffConfirmText = document.getElementById("power-off-confirm-text")!;
 const deleteConfirmText = document.getElementById("delete-confirm-text")!;
+const importConfirmModal = document.getElementById(
+  "import-confirm-modal",
+) as HTMLDialogElement;
+const importConfirmText = document.getElementById("import-confirm-text")!;
 
 let systems = loadSystems();
 let logEntries: LogEntry[] = loadLogs();
@@ -1567,10 +1571,7 @@ async function importSettings(file: File) {
   try {
     const importedSystems = getImportedSystems(JSON.parse(await file.text()));
     const confirmed =
-      systems.length === 0 ||
-      confirm(
-        `Import ${importedSystems.length} system(s)? This will replace your current list.`,
-      );
+      systems.length === 0 || (await confirmImport(importedSystems.length));
 
     if (!confirmed) return;
 
@@ -1756,6 +1757,22 @@ function confirmPowerOff(system: SystemEntry) {
     powerOffConfirmModal.addEventListener(
       "close",
       () => resolve(powerOffConfirmModal.returnValue === "off"),
+      { once: true },
+    );
+  });
+}
+
+function confirmImport(count: number) {
+  if (importConfirmModal.open) return Promise.resolve(false);
+
+  importConfirmModal.returnValue = "";
+  importConfirmText.textContent = `Import ${count} system(s)? This will replace your current list of ${systems.length}.`;
+  importConfirmModal.showModal();
+
+  return new Promise<boolean>((resolve) => {
+    importConfirmModal.addEventListener(
+      "close",
+      () => resolve(importConfirmModal.returnValue === "import"),
       { once: true },
     );
   });
