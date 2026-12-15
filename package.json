@@ -11,9 +11,11 @@
     "dev": "concurrently \"tsc -p backend -w\" \"tsc -p preload -w\" \"tsc -p ui -w\" \"npm run css\" \"electronmon .\"",
     "css": "npx tailwindcss -i ./ui/input.css -o ./ui/dist/output.css --watch",
     "css:build": "npx tailwindcss -i ./ui/input.css -o ./ui/dist/output.css",
-    "format": "npx prettier --write .",
-    "format:check": "npx prettier --check .",
-    "test": "npm run build"
+    "format": "biome format --write .",
+    "format:check": "biome format .",
+    "test": "npm run build",
+    "prepare": "husky",
+    "lint": "oxlint"
   },
   "keywords": [
     "wake-on-lan",
@@ -62,20 +64,35 @@
     }
   },
   "devDependencies": {
+    "@biomejs/biome": "2.6.4",
     "@tailwindcss/cli": "^4.2.1",
-    "@types/node": "^25.5.0",
+    "@types/node": "^26.6.11",
     "@types/semver": "^7.7.1",
     "concurrently": "^9.2.1",
     "dotenv-cli": "^11.0.0",
     "electron": "^41.0.2",
     "electron-builder": "^26.8.1",
     "electronmon": "^2.0.4",
-    "prettier": "^3.8.1",
-    "prettier-plugin-tailwindcss": "^0.7.2",
+    "husky": "^9.1.7",
+    "lint-staged": "^15.5.2",
+    "oxlint": "1.90.0",
+    "oxlint-tsgolint": "7.0.2005",
     "tailwindcss": "^4.2.1",
     "typescript": "^5.9.3"
   },
   "dependencies": {
     "electron-updater": "^6.8.3"
+  },
+  "allowScripts": {
+    "electron@41.0.2": true,
+    "electron-winstaller@5.4.0": true,
+    "@parcel/watcher": false
+  },
+  "devEngines": {
+    "packageManager": {
+      "name": "npm",
+      "version": "^11.20.0",
+      "onFail": "error"
+    }
   }
 }

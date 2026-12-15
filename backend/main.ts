@@ -40,15 +40,15 @@ function createWindow(): void {
 
   mainWindow.setMenuBarVisibility(false);
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    shell.openExternal(url);
+    void shell.openExternal(url);
     return { action: "deny" };
   });
 
-  mainWindow.loadFile(path.join(__dirname, "../ui/index.html"));
+  void mainWindow.loadFile(path.join(__dirname, "../ui/index.html"));
   setupZoom(mainWindow);
 }
 
-app.whenReady().then(() => {
+void app.whenReady().then(() => {
   createWindow();
 
   autoUpdater.autoDownload = false;
@@ -106,12 +106,12 @@ ipcMain.handle("scan-local-network", async () => {
 });
 
 ipcMain.on("open-docs", () => {
-  shell.openExternal(
+  void shell.openExternal(
     "https://live-miracles.github.io/projects/wake-up-support/docs/",
   );
 });
 
-ipcMain.on("download-update", () => autoUpdater.downloadUpdate());
+ipcMain.on("download-update", () => void autoUpdater.downloadUpdate());
 ipcMain.on("install-update", () => autoUpdater.quitAndInstall());
 
 app.on("window-all-closed", () => {

@@ -37,6 +37,8 @@ type SystemDraft =
   | Omit<TvuSystemEntry, "id">
   | Omit<AjaSystemEntry, "id">;
 
+// Marks this file as a module so the `declare global` below is allowed.
+// oxlint-disable-next-line unicorn/require-module-specifiers
 export {};
 
 type ActionResult = {
@@ -418,12 +420,11 @@ function loadScanReport(): NetworkScanResult | null {
       localIp: parsed.localIp,
       subnet: parsed.subnet,
       devices: parsed.devices
-        .filter((device): device is NetworkScanDevice =>
-          Boolean(
+        .filter(
+          (device): device is NetworkScanDevice =>
             device &&
             typeof device.ipAddress === "string" &&
             typeof device.macAddress === "string",
-          ),
         )
         .map((device) => ({
           ipAddress: device.ipAddress,
@@ -549,7 +550,7 @@ function validateImportedSystem(value: unknown, index: number): SystemEntry {
           macAddress: formatMac(normalized.macAddress),
           ipAddress: normalized.ipAddress?.trim() || undefined,
           broadcastAddress: normalized.broadcastAddress.trim(),
-          port: Number(normalized.port),
+          port: normalized.port,
         };
 
   const validationError = validateSystem(importedSystem);
@@ -1384,7 +1385,7 @@ function setupDragReordering(
 
 function getDragTargetRow(target: EventTarget | null) {
   return target instanceof HTMLElement
-    ? (target.closest("tr[data-id]") as HTMLTableRowElement | null)
+    ? target.closest<HTMLTableRowElement>("tr[data-id]")
     : null;
 }
 
@@ -1466,7 +1467,7 @@ async function importSettings(file: File) {
     ajaStatuses.clear();
     saveSystems();
     render();
-    refreshStatuses();
+    void refreshStatuses();
     showAlert(`Imported ${systems.length} system(s).`, "success");
   } catch (err) {
     showAlert(err instanceof Error ? err.message : String(err), "error");
@@ -1683,7 +1684,7 @@ form.addEventListener("submit", (event) => {
   saveSystems();
   closeSystemModal();
   render();
-  refreshStatuses();
+  void refreshStatuses();
 });
 
 ajaForm.addEventListener("submit", (event) => {
@@ -1708,7 +1709,7 @@ ajaForm.addEventListener("submit", (event) => {
   saveSystems();
   closeAjaModal();
   render();
-  refreshStatuses();
+  void refreshStatuses();
 });
 
 addSystemBtn.addEventListener("click", () => {
@@ -1747,13 +1748,15 @@ showHomeBtn.addEventListener("click", () => showView("home"));
 showDocsBtn.addEventListener("click", () => window.api.openDocs());
 showLogBtn.addEventListener("click", () => showView("logs"));
 scanNetworkBtn.addEventListener("click", () => showView("scan"));
-refreshScanBtn.addEventListener("click", scanLocalNetwork);
+refreshScanBtn.addEventListener("click", () => {
+  void scanLocalNetwork();
+});
 exportSettingsBtn.addEventListener("click", exportSettings);
 importSettingsBtn.addEventListener("click", () => importSettingsInput.click());
 importSettingsInput.addEventListener("change", () => {
   const file = importSettingsInput.files?.[0];
   if (file) {
-    importSettings(file);
+    void importSettings(file);
   }
 });
 ([nameInput, macInput, ipInput, broadcastInput, portInput] as const).forEach(
@@ -1810,7 +1813,7 @@ async function handleWolTableClick(event: MouseEvent) {
   if (!id || !system) return;
 
   if (button.classList.contains("wake-one") && isWolBasedSystem(system)) {
-    wakeEntries([system], [button as HTMLButtonElement]);
+    void wakeEntries([system], [button]);
   }
 
   if (button.classList.contains("power-off-tvu") && isTvuSystem(system)) {
@@ -1825,7 +1828,7 @@ async function handleWolTableClick(event: MouseEvent) {
     const confirmed = await confirmPowerOff(system);
     if (!confirmed) return;
 
-    powerOffTvuEntries([system], [button as HTMLButtonElement]);
+    void powerOffTvuEntries([system], [button]);
   }
 
   if (button.classList.contains("edit-one") && isWolBasedSystem(system)) {
@@ -1846,7 +1849,7 @@ async function handleWolTableClick(event: MouseEvent) {
     const confirmed = await confirmDeleteSystem(system);
     if (!confirmed) return;
 
-    const row = button.closest("tr") as HTMLTableRowElement | null;
+    const row = button.closest("tr");
     const removeSystem = () => {
       systems = systems.filter((entry) => entry.id !== id);
       systemStatuses.delete(id);
@@ -1868,64 +1871,70 @@ async function handleWolTableClick(event: MouseEvent) {
   }
 }
 
-systemsTable.addEventListener("click", handleWolTableClick);
-tvuTable.addEventListener("click", handleWolTableClick);
+systemsTable.addEventListener("click", (event) => {
+  void handleWolTableClick(event);
+});
+tvuTable.addEventListener("click", (event) => {
+  void handleWolTableClick(event);
+});
 
-ajaTable.addEventListener("click", async (event) => {
-  const target = event.target as HTMLElement;
-  const button = target.closest("button");
-  if (!button) return;
+ajaTable.addEventListener("click", (event) => {
+  void (async () => {
+    const target = event.target as HTMLElement;
+    const button = target.closest("button");
+    if (!button) return;
 
-  const id = button.dataset.id;
-  const system = systems.find((entry) => entry.id === id);
-  if (!id || !system || !isAjaSystem(system)) return;
+    const id = button.dataset.id;
+    const system = systems.find((entry) => entry.id === id);
+    if (!id || !system || !isAjaSystem(system)) return;
 
-  if (button.classList.contains("power-on-aja")) {
-    powerAjaEntries([system], "on", [button as HTMLButtonElement]);
-  }
-
-  if (button.classList.contains("power-off-aja")) {
-    const confirmed = await confirmPowerOff(system);
-    if (!confirmed) return;
-
-    powerAjaEntries([system], "off", [button as HTMLButtonElement]);
-  }
-
-  if (button.classList.contains("edit-aja")) {
-    editingAjaIdInput.value = system.id;
-    ajaNameInput.value = system.name;
-    ipmiIpInput.value = system.ipmiIp;
-    ajaIpInput.value = system.ipAddress ?? "";
-    ipmiUserInput.value = system.username;
-    ipmiPassInput.value = system.password;
-    ajaModalTitle.textContent = "Edit AJA Bridge Live";
-    saveAjaBtn.textContent = "Save Changes";
-    openAjaModal();
-  }
-
-  if (button.classList.contains("delete-one")) {
-    const confirmed = await confirmDeleteSystem(system);
-    if (!confirmed) return;
-
-    const row = button.closest("tr") as HTMLTableRowElement | null;
-    const removeSystem = () => {
-      systems = systems.filter((entry) => entry.id !== id);
-      ajaStatuses.delete(id);
-      saveSystems();
-      render();
-    };
-
-    if (!row) {
-      removeSystem();
-      return;
+    if (button.classList.contains("power-on-aja")) {
+      void powerAjaEntries([system], "on", [button]);
     }
 
-    row.querySelectorAll("button").forEach((rowButton) => {
-      rowButton.disabled = true;
-    });
-    row.classList.add("system-row-removing");
-    window.setTimeout(removeSystem, DELETE_ANIMATION_MS);
-  }
+    if (button.classList.contains("power-off-aja")) {
+      const confirmed = await confirmPowerOff(system);
+      if (!confirmed) return;
+
+      void powerAjaEntries([system], "off", [button]);
+    }
+
+    if (button.classList.contains("edit-aja")) {
+      editingAjaIdInput.value = system.id;
+      ajaNameInput.value = system.name;
+      ipmiIpInput.value = system.ipmiIp;
+      ajaIpInput.value = system.ipAddress ?? "";
+      ipmiUserInput.value = system.username;
+      ipmiPassInput.value = system.password;
+      ajaModalTitle.textContent = "Edit AJA Bridge Live";
+      saveAjaBtn.textContent = "Save Changes";
+      openAjaModal();
+    }
+
+    if (button.classList.contains("delete-one")) {
+      const confirmed = await confirmDeleteSystem(system);
+      if (!confirmed) return;
+
+      const row = button.closest("tr");
+      const removeSystem = () => {
+        systems = systems.filter((entry) => entry.id !== id);
+        ajaStatuses.delete(id);
+        saveSystems();
+        render();
+      };
+
+      if (!row) {
+        removeSystem();
+        return;
+      }
+
+      row.querySelectorAll("button").forEach((rowButton) => {
+        rowButton.disabled = true;
+      });
+      row.classList.add("system-row-removing");
+      window.setTimeout(removeSystem, DELETE_ANIMATION_MS);
+    }
+  })();
 });
 
 document.getElementById("clear-log-btn")!.addEventListener("click", () => {
@@ -2155,5 +2164,5 @@ resetForm();
 resetAjaForm();
 render();
 renderLog();
-refreshStatuses();
+void refreshStatuses();
 window.setInterval(refreshStatuses, 10000);

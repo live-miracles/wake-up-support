@@ -1,9 +1,9 @@
 <!doctype html>
 <html lang="en">
   <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <link href="./dist/output.css" rel="stylesheet" />
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link href="./dist/output.css" rel="stylesheet">
   </head>
   <body class="h-screen overflow-hidden bg-canvas text-ink">
     <div
@@ -80,7 +80,7 @@
         </div>
 
         <form id="system-form" class="space-y-3" novalidate>
-          <input id="editing-id" type="hidden" />
+          <input id="editing-id" type="hidden">
           <div class="grid gap-3 md:grid-cols-2">
             <fieldset class="field">
               <legend class="field-label">System name</legend>
@@ -90,7 +90,7 @@
                 placeholder="Studio 5 Main"
                 autocomplete="off"
                 required
-              />
+              >
             </fieldset>
             <fieldset class="field">
               <legend class="field-label">MAC address</legend>
@@ -99,7 +99,7 @@
                 class="input w-full font-mono"
                 placeholder="AA-BB-CC-DD-EE-FF"
                 autocomplete="off"
-              />
+              >
             </fieldset>
           </div>
           <div class="grid gap-3 md:grid-cols-[1fr_1fr_96px]">
@@ -112,7 +112,7 @@
                 class="input w-full font-mono"
                 placeholder="192.168.154.42"
                 autocomplete="off"
-              />
+              >
             </fieldset>
             <fieldset class="field">
               <legend class="field-label">Broadcast address</legend>
@@ -120,7 +120,7 @@
                 id="broadcast-input"
                 class="input w-full font-mono"
                 placeholder="192.168.154.255"
-              />
+              >
             </fieldset>
             <fieldset class="field">
               <legend class="field-label">Port</legend>
@@ -131,7 +131,7 @@
                 min="1"
                 max="65535"
                 value="9"
-              />
+              >
             </fieldset>
           </div>
 
@@ -144,7 +144,7 @@
               class="input w-full"
               placeholder="root"
               autocomplete="off"
-            />
+            >
           </fieldset>
 
           <p id="system-modal-hint" class="text-sm text-ink-subtle">
@@ -179,7 +179,7 @@
         </div>
 
         <form id="aja-form" class="space-y-3" novalidate>
-          <input id="editing-aja-id" type="hidden" />
+          <input id="editing-aja-id" type="hidden">
           <div class="grid gap-3 md:grid-cols-3">
             <fieldset class="field">
               <legend class="field-label">Device name</legend>
@@ -188,7 +188,7 @@
                 class="input w-full"
                 placeholder="AJA Bridge Live 1"
                 autocomplete="off"
-              />
+              >
             </fieldset>
             <fieldset class="field">
               <legend class="field-label">AJA LAN 1 IPMI IP</legend>
@@ -197,7 +197,7 @@
                 class="input w-full font-mono"
                 placeholder="192.168.1.50"
                 autocomplete="off"
-              />
+              >
             </fieldset>
             <fieldset class="field">
               <legend class="field-label">IP address</legend>
@@ -206,7 +206,7 @@
                 class="input w-full font-mono"
                 placeholder="192.168.1.51"
                 autocomplete="off"
-              />
+              >
             </fieldset>
           </div>
           <div class="grid gap-3 md:grid-cols-2">
@@ -217,7 +217,7 @@
                 class="input w-full"
                 placeholder="ADMIN"
                 autocomplete="off"
-              />
+              >
             </fieldset>
             <fieldset class="field">
               <legend class="field-label">IPMI password</legend>
@@ -227,7 +227,7 @@
                   class="grow"
                   type="password"
                   autocomplete="off"
-                />
+                >
                 <button
                   id="toggle-ipmi-pass-btn"
                   class="btn btn-square btn-ghost btn-xs"
@@ -586,7 +586,7 @@
               class="hidden"
               type="file"
               accept="application/json,.json"
-            />
+            >
           </div>
         </div>
       </header>

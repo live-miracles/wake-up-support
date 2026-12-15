@@ -165,7 +165,7 @@ async function runIpmitoolCommand(
 
     return `${stdout}\n${stderr}`.trim();
   } catch (err) {
-    throw new Error(formatIpmitoolError(err, request.password));
+    throw new Error(formatIpmitoolError(err, request.password), { cause: err });
   }
 }
 

@@ -1,4 +1,4 @@
-<img src=".github/assets/logo.svg" alt="Wake Up Support logo" width="96" align="right" />
+<img src=".github/assets/logo.svg" alt="Wake Up Support logo" width="96" align="right">
 
 # Wake Up Support
 
@@ -41,11 +41,23 @@ where several machines have to be started remotely, from a home lab to a studio.
 
 <table>
   <tr>
-    <td width="50%"><img src=".github/assets/home.png" alt="Home view listing AJA Bridge Live devices and Wake-on-LAN systems with live status dots" /></td>
-    <td width="50%"><img src=".github/assets/scan.png" alt="Network scan view listing the devices found on the local subnet" /></td>
+    <td width="50%">
+      <img
+        src=".github/assets/home.png"
+        alt="Home view listing AJA Bridge Live devices and Wake-on-LAN systems with live status dots"
+      >
+    </td>
+    <td width="50%">
+      <img
+        src=".github/assets/scan.png"
+        alt="Network scan view listing the devices found on the local subnet"
+      >
+    </td>
   </tr>
   <tr>
-    <td align="center"><sub>Every system on one screen, with live status</sub></td>
+    <td align="center">
+      <sub>Every system on one screen, with live status</sub>
+    </td>
     <td align="center"><sub>Scan the subnet and add devices</sub></td>
   </tr>
 </table>
@@ -76,7 +88,7 @@ guides are also published on the
 
 ## Development
 
-Requires [Node.js](https://nodejs.org/) 22 or newer on Windows.
+Requires [Node.js](https://nodejs.org/) 26 or newer on Windows.
 
 ```powershell
 npm install

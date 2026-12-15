@@ -35,6 +35,7 @@ sudo ethtool -s <interface> wol g
 To make it persistent across reboots:
 
 - **NetworkManager (`nmcli`):**
+
   ```sh
   nmcli connection show
   nmcli connection modify "<connection-name>" 802-3-ethernet.wake-on-lan magic
@@ -86,15 +87,19 @@ _(If `ssh-keygen -lf` says `is not a public key file`, check for line breaks or 
 ### Permissions required for remote shutdown
 
 - **Using `root`:** Ensure `/etc/ssh/sshd_config` allows key-based root login:
+
   ```text
   PubkeyAuthentication yes
   PermitRootLogin prohibit-password
   ```
+
   Then reload SSH:
+
   ```sh
   sudo systemctl reload sshd || sudo systemctl reload ssh
   ```
 - **Using a non-root user (e.g. `tvu_op`):** Linux polkit blocks non-root users from running `shutdown -h now` over SSH (`Interactive authentication required`). An admin (`root`) must add a polkit rule such as `/etc/polkit-1/rules.d/10-tvu-op-poweroff.rules`:
+
   ```javascript
   polkit.addRule(function (action, subject) {
     if (
@@ -106,6 +111,7 @@ _(If `ssh-keygen -lf` says `is not a public key file`, check for line breaks or 
     }
   });
   ```
+
   If you don't have `root`/admin access on the TVU appliance, you can still use Wake Up Support's **On** button and shut down the receiver from its web interface.
 
 ### Test from Windows
