@@ -790,7 +790,126 @@ function showAlert(
   }, durationMs);
 }
 
+type PowerAction = "on" | "off";
+type PowerState = "up" | "down" | "unknown" | "checking";
+
+const POWER_TRANSITION_MAX_MS = 30_000;
+const POWER_TRANSITION_POLL_MS = 4_000;
+const RIPPLE_PERIOD_MS = 2400;
+
+// Commands that were accepted and whose result we are still waiting to see in
+// the status dots. The tables are re-rendered on every refresh, so this lives
+// in memory rather than in the DOM.
+const powerTransitions = new Map<
+  string,
+  { action: PowerAction; timeoutId: number }
+>();
+let powerTransitionPollId: number | undefined;
+
+// "checking" means we have no result yet (first load, or a newly added system),
+// as opposed to "unknown" where a check finished without a usable answer.
+function getPowerState(system: SystemEntry): PowerState {
+  if (system.ipAddress) {
+    return fromStatus(systemStatuses.get(system.id)?.ipStatus, "online", [
+      "offline",
+    ]);
+  }
+
+  // No IP to ping: fall back to what the device itself reports.
+  if (isAjaSystem(system)) {
+    return fromStatus(ajaStatuses.get(system.id)?.powerStatus, "on", [
+      "off",
+      "unreachable",
+    ]);
+  }
+
+  return fromStatus(systemStatuses.get(system.id)?.macStatus, "online", [
+    "offline",
+  ]);
+}
+
+function fromStatus(
+  status: string | undefined,
+  upValue: string,
+  downValues: string[],
+): PowerState {
+  if (status === undefined || status === "checking") return "checking";
+  if (status === upValue) return "up";
+  return downValues.includes(status) ? "down" : "unknown";
+}
+
+function endPowerTransition(id: string) {
+  const transition = powerTransitions.get(id);
+  if (!transition) return;
+
+  window.clearTimeout(transition.timeoutId);
+  powerTransitions.delete(id);
+
+  if (powerTransitions.size === 0 && powerTransitionPollId !== undefined) {
+    window.clearInterval(powerTransitionPollId);
+    powerTransitionPollId = undefined;
+  }
+}
+
+// Start the ripple for a command that succeeded. It stops once the status dot
+// reaches the expected state, or after POWER_TRANSITION_MAX_MS.
+function startPowerTransition(system: SystemEntry, action: PowerAction) {
+  endPowerTransition(system.id);
+
+  const state = getPowerState(system);
+  if (state === (action === "on" ? "up" : "down")) return;
+
+  const timeoutId = window.setTimeout(() => {
+    endPowerTransition(system.id);
+    render();
+  }, POWER_TRANSITION_MAX_MS);
+  powerTransitions.set(system.id, { action, timeoutId });
+
+  // Poll faster than the regular 10s refresh so the ripple stops promptly.
+  powerTransitionPollId ??= window.setInterval(
+    () => void refreshStatuses(),
+    POWER_TRANSITION_POLL_MS,
+  );
+  render();
+}
+
+// Only commands that came back ok get a ripple; errors are reported as alerts.
+function startPowerTransitions(
+  entries: SystemEntry[],
+  results: ActionResult[],
+  action: PowerAction,
+) {
+  results.forEach((result, index) => {
+    const entry = entries[index];
+    if (result.ok && entry) startPowerTransition(entry, action);
+  });
+}
+
+function settlePowerTransitions() {
+  for (const [id, { action }] of powerTransitions) {
+    const system = systems.find((entry) => entry.id === id);
+
+    if (
+      !system ||
+      getPowerState(system) === (action === "on" ? "up" : "down")
+    ) {
+      endPowerTransition(id);
+    }
+  }
+}
+
+function applyPowerTransition(tr: HTMLTableRowElement, id: string) {
+  const transition = powerTransitions.get(id);
+  if (!transition) return;
+
+  tr.dataset.transition = transition.action;
+  // Rows are rebuilt on every refresh, which would restart the CSS animation.
+  // Deriving the phase from the clock keeps the ripple continuous.
+  tr.style.setProperty("--ripple-phase", `-${Date.now() % RIPPLE_PERIOD_MS}ms`);
+}
+
 function render() {
+  settlePowerTransitions();
   systemsTable.innerHTML = "";
   tvuTable.innerHTML = "";
   ajaTable.innerHTML = "";
@@ -812,23 +931,14 @@ function render() {
     const powerStatus = status?.powerStatus ?? "unknown";
     const statusText = getAjaPowerStatusText(powerStatus, status?.message);
     const ipStatus = systemStatuses.get(system.id)?.ipStatus ?? "unknown";
+    const powerState = getPowerState(system);
+    const isUp = powerState === "up";
     const tr = document.createElement("tr");
     tr.className = "transition-all duration-500 ease-out";
     tr.dataset.id = system.id;
+    applyPowerTransition(tr, system.id);
     tr.innerHTML = `
-            <td>
-                <button class="drag-handle btn btn-square btn-ghost btn-xs cursor-grab active:cursor-grabbing" data-id="${system.id}" draggable="true" title="Drag to reorder" aria-label="Drag to reorder">
-                    <svg aria-hidden="true" class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24">
-                        <circle cx="9" cy="6" r="1" />
-                        <circle cx="9" cy="12" r="1" />
-                        <circle cx="9" cy="18" r="1" />
-                        <circle cx="15" cy="6" r="1" />
-                        <circle cx="15" cy="12" r="1" />
-                        <circle cx="15" cy="18" r="1" />
-                    </svg>
-                </button>
-            </td>
-            <td class="text-ink-faint tabular-nums">${index + 1}</td>
+            <td class="drag-zone text-ink-faint tabular-nums" title="Drag to reorder">${index + 1}</td>
             <td>
                 <div class="flex items-center gap-2">
                     <span class="wake-success invisible flex h-6 w-4 items-center justify-center text-success" aria-hidden="true">
@@ -836,8 +946,13 @@ function render() {
                             <path d="m20 6-11 11-5-5" />
                         </svg>
                     </span>
-                    <button class="btn btn-primary btn-xs power-on-aja" data-id="${system.id}">On</button>
-                    <button class="btn btn-outline btn-xs power-off-aja" data-id="${system.id}">Off</button>
+                    ${
+                      powerState === "checking"
+                        ? `<span class="btn btn-xs invisible" aria-hidden="true">On</span>`
+                        : isUp
+                          ? `<button class="btn btn-power-off btn-xs power-off-aja" data-id="${system.id}" data-power="off">Off</button>`
+                          : `<button class="btn btn-primary btn-xs power-on-aja" data-id="${system.id}" data-power="on">On</button>`
+                    }
                 </div>
             </td>
             <td class="font-medium whitespace-nowrap text-ink">${escapeHtml(system.name)}</td>
@@ -853,8 +968,8 @@ function render() {
                     <span>${escapeHtml(system.ipAddress || "-")}</span>
                 </div>
             </td>
-            <td class="text-ink-muted">${escapeHtml(system.username)}</td>
-            <td class="font-mono text-ink-subtle">${escapeHtml(getMaskedPasswordHint(system.password))}</td>
+            <td class="drag-zone text-ink-muted" title="Drag to reorder">${escapeHtml(system.username)}</td>
+            <td class="drag-zone font-mono text-ink-subtle" title="Drag to reorder">${escapeHtml(getMaskedPasswordHint(system.password))}</td>
             <td>
                 <div class="flex justify-end gap-2">
                     <button class="btn btn-square btn-outline btn-xs edit-aja" data-id="${system.id}" title="Edit" aria-label="Edit">
@@ -896,23 +1011,14 @@ function renderWolRow(
   const warningText = getMappingWarnings(system, status).join(". ");
   const escapedWarningText = escapeHtml(warningText);
   const ipTextClass = warningText ? "text-warning" : "";
+  const powerState = getPowerState(system);
+  const isUp = powerState === "up";
   const tr = document.createElement("tr");
   tr.className = "transition-all duration-500 ease-out";
   tr.dataset.id = system.id;
+  applyPowerTransition(tr, system.id);
   tr.innerHTML = `
-            <td>
-                <button class="drag-handle btn btn-square btn-ghost btn-xs cursor-grab active:cursor-grabbing" data-id="${system.id}" draggable="true" title="Drag to reorder" aria-label="Drag to reorder">
-                    <svg aria-hidden="true" class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24">
-                        <circle cx="9" cy="6" r="1" />
-                        <circle cx="9" cy="12" r="1" />
-                        <circle cx="9" cy="18" r="1" />
-                        <circle cx="15" cy="6" r="1" />
-                        <circle cx="15" cy="12" r="1" />
-                        <circle cx="15" cy="18" r="1" />
-                    </svg>
-                </button>
-            </td>
-            <td class="text-ink-faint tabular-nums">${index + 1}</td>
+            <td class="drag-zone text-ink-faint tabular-nums" title="Drag to reorder">${index + 1}</td>
             <td>
                 <div class="flex items-center gap-2">
                     <span class="wake-success invisible flex h-6 w-4 items-center justify-center text-success" aria-hidden="true">
@@ -920,10 +1026,14 @@ function renderWolRow(
                             <path d="m20 6-11 11-5-5" />
                         </svg>
                     </span>
-                    <button class="btn btn-primary btn-xs wake-one" data-id="${system.id}">On</button>
                     ${
-                      isTvuSystem(system)
-                        ? `<button class="btn btn-outline btn-xs power-off-tvu" data-id="${system.id}">Off</button>`
+                      powerState === "checking"
+                        ? `<span class="btn btn-xs invisible" aria-hidden="true">On</span>`
+                        : `<button class="btn ${isUp ? "btn-outline" : "btn-primary"} btn-xs wake-one" data-id="${system.id}" data-power="on">On</button>`
+                    }
+                    ${
+                      isTvuSystem(system) && isUp
+                        ? `<button class="btn btn-power-off btn-xs power-off-tvu" data-id="${system.id}" data-power="off">Off</button>`
                         : ""
                     }
                 </div>
@@ -951,7 +1061,7 @@ function renderWolRow(
                     }
                 </div>
             </td>
-            <td class="font-mono text-[0.8125rem] text-ink-subtle">${escapeHtml(`${system.broadcastAddress}:${system.port}`)}</td>
+            <td class="drag-zone font-mono text-[0.8125rem] text-ink-subtle" title="Drag to reorder">${escapeHtml(`${system.broadcastAddress}:${system.port}`)}</td>
             <td>
                 <div class="flex justify-end gap-2">
                     <button class="btn btn-square btn-outline btn-xs edit-one" data-id="${system.id}" title="Edit" aria-label="Edit">
@@ -1316,20 +1426,22 @@ function setupDragReordering(
   tableBody: HTMLTableSectionElement,
   type: SystemEntry["type"],
 ) {
+  // Only the number cell starts a drag, so every other cell stays selectable.
+  tableBody.addEventListener("mousedown", (event) => {
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+
+    const row = target.closest("tr");
+    if (row) row.draggable = target.closest(".drag-zone") !== null;
+  });
+
   tableBody.addEventListener("dragstart", (event) => {
-    const target = event.target as HTMLElement;
-    const handle = target.closest(".drag-handle") as HTMLElement | null;
-    const row = handle?.closest("tr") as HTMLTableRowElement | null;
-    const id = handle?.dataset.id;
+    const row =
+      event.target instanceof HTMLTableRowElement ? event.target : null;
+    const id = row?.dataset.id;
     const system = systems.find((entry) => entry.id === id);
 
-    if (
-      !event.dataTransfer ||
-      !handle ||
-      !row ||
-      !id ||
-      system?.type !== type
-    ) {
+    if (!event.dataTransfer || !row || !id || system?.type !== type) {
       event.preventDefault();
       return;
     }
@@ -1527,6 +1639,7 @@ async function wakeEntries(
     const results = await window.api.wakeSystems(entries);
     results.forEach(addLog);
     window.setTimeout(refreshStatuses, 5000);
+    startPowerTransitions(entries, results, "on");
     const failures = results.filter((result) => !result.ok);
 
     if (failures.length === 0 && wakeButtons.length > 0) {
@@ -1565,6 +1678,7 @@ async function powerAjaEntries(
         : await window.api.powerOffAja(entries);
     results.forEach(addLog);
     window.setTimeout(refreshStatuses, 2000);
+    startPowerTransitions(entries, results, action);
     const failures = results.filter((result) => !result.ok);
 
     if (failures.length === 0 && powerButtons.length > 0) {
@@ -1600,6 +1714,7 @@ async function powerOffTvuEntries(
     const results = await window.api.powerOffTvu(entries);
     results.forEach(addLog);
     window.setTimeout(refreshStatuses, 2000);
+    startPowerTransitions(entries, results, "off");
     const failures = results.filter((result) => !result.ok);
 
     if (failures.length === 0 && powerButtons.length > 0) {

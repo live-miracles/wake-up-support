@@ -191,14 +191,26 @@
 
   /* Soft destructive icon button (table rows). */
   .btn-danger {
-    background: transparent;
-    border-color: var(--color-line-strong);
-    color: var(--color-ink-subtle);
+    background: color-mix(in srgb, var(--color-danger) 8%, transparent);
+    border-color: color-mix(in srgb, var(--color-danger) 40%, transparent);
+    color: var(--color-danger);
   }
   .btn-danger:hover:not(:disabled) {
-    background: color-mix(in srgb, var(--color-danger) 14%, transparent);
-    border-color: color-mix(in srgb, var(--color-danger) 45%, transparent);
+    background: color-mix(in srgb, var(--color-danger) 20%, transparent);
+    border-color: var(--color-danger);
     color: var(--color-danger);
+  }
+
+  /* Power-off action: red-toned so it reads as the dangerous one. */
+  .btn-power-off {
+    background: color-mix(in srgb, var(--color-danger) 12%, transparent);
+    border-color: color-mix(in srgb, var(--color-danger) 50%, transparent);
+    color: var(--color-danger);
+    font-weight: 600;
+  }
+  .btn-power-off:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--color-danger) 22%, transparent);
+    border-color: var(--color-danger);
   }
 
   /* Solid destructive button (confirm dialogs). */
@@ -535,6 +547,79 @@
   }
 }
 
+/* ---------- Power command ripple (set from app.ts) ----------
+   app.ts sets data-transition="on|off" on the row while a command that
+   succeeded is waiting for the status dot to change, and --ripple-phase so the
+   animation stays continuous when the row is re-rendered. */
+tr[data-transition="on"] {
+  --ripple-color: var(--color-success);
+}
+tr[data-transition="off"] {
+  --ripple-color: var(--color-danger);
+}
+
+tr[data-transition] > td {
+  animation: row-glow 2400ms ease-in-out infinite;
+  animation-delay: var(--ripple-phase, 0ms);
+}
+
+tr[data-transition] [data-power] {
+  position: relative;
+}
+tr[data-transition="on"] [data-power="on"]::before,
+tr[data-transition="on"] [data-power="on"]::after,
+tr[data-transition="off"] [data-power="off"]::before,
+tr[data-transition="off"] [data-power="off"]::after {
+  animation: ripple 2400ms ease-out infinite;
+  animation-delay: var(--ripple-phase, 0ms);
+  border-radius: inherit;
+  content: "";
+  inset: -1px;
+  pointer-events: none;
+  position: absolute;
+}
+/* Second ring trails the first by half a period. */
+tr[data-transition="on"] [data-power="on"]::after,
+tr[data-transition="off"] [data-power="off"]::after {
+  animation-delay: calc(var(--ripple-phase, 0ms) - 1200ms);
+}
+
+@keyframes ripple {
+  from {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--ripple-color) 70%, transparent);
+  }
+  to {
+    box-shadow: 0 0 0 14px transparent;
+  }
+}
+
+@keyframes row-glow {
+  0%,
+  100% {
+    background-color: transparent;
+  }
+  50% {
+    background-color: color-mix(in srgb, var(--ripple-color) 7%, transparent);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  tr[data-transition] > td {
+    animation: none;
+    background-color: color-mix(in srgb, var(--ripple-color) 7%, transparent);
+  }
+  tr[data-transition="on"] [data-power="on"]::before,
+  tr[data-transition="off"] [data-power="off"]::before {
+    animation: none;
+    box-shadow: 0 0 0 3px
+      color-mix(in srgb, var(--ripple-color) 40%, transparent);
+  }
+  tr[data-transition="on"] [data-power="on"]::after,
+  tr[data-transition="off"] [data-power="off"]::after {
+    animation: none;
+  }
+}
+
 /* ---------- Table row states (set from app.ts) ---------- */
 .system-row-removing {
   opacity: 0;
@@ -563,4 +648,16 @@
 
 .system-row-drop-after > td {
   border-bottom: 2px solid var(--color-primary);
+}
+
+/* ---------- Draggable table rows ----------
+   The number, broadcast:port, and AJA username/password cells are drag zones and
+   not selectable;
+   all other text is. */
+.table tbody .drag-zone {
+  cursor: grab;
+  user-select: none;
+}
+.table tbody .drag-zone:active {
+  cursor: grabbing;
 }
