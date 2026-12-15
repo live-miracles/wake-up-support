@@ -797,7 +797,11 @@ function showAlert(
 type PowerAction = "on" | "off";
 type PowerState = "up" | "down" | "unknown" | "checking";
 
-const POWER_TRANSITION_MAX_MS = 30_000;
+// Booting takes longer than shutting down, so "on" gets a longer window.
+const POWER_TRANSITION_MAX_MS: Record<PowerAction, number> = {
+  on: 60_000,
+  off: 30_000,
+};
 const POWER_TRANSITION_POLL_MS = 4_000;
 const RIPPLE_PERIOD_MS = 2400;
 
@@ -856,7 +860,7 @@ function endPowerTransition(id: string) {
 }
 
 // Start the ripple for a command that succeeded. It stops once the status dot
-// reaches the expected state, or after POWER_TRANSITION_MAX_MS.
+// reaches the expected state, or after POWER_TRANSITION_MAX_MS (60s for on, 30s for off).
 function startPowerTransition(system: SystemEntry, action: PowerAction) {
   endPowerTransition(system.id);
 
@@ -866,7 +870,7 @@ function startPowerTransition(system: SystemEntry, action: PowerAction) {
   const timeoutId = window.setTimeout(() => {
     endPowerTransition(system.id);
     render();
-  }, POWER_TRANSITION_MAX_MS);
+  }, POWER_TRANSITION_MAX_MS[action]);
   powerTransitions.set(system.id, { action, timeoutId });
 
   // Poll faster than the regular 10s refresh so the ripple stops promptly.

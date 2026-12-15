@@ -552,7 +552,7 @@
    succeeded is waiting for the status dot to change, and --ripple-phase so the
    animation stays continuous when the row is re-rendered. */
 tr[data-transition="on"] {
-  --ripple-color: var(--color-success);
+  --ripple-color: var(--color-sun-orange);
 }
 tr[data-transition="off"] {
   --ripple-color: var(--color-danger);
