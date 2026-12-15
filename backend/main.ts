@@ -1,4 +1,11 @@
-import { app, BrowserWindow, ipcMain, shell } from "electron";
+import {
+  app,
+  BrowserWindow,
+  ipcMain,
+  screen,
+  shell,
+  type Rectangle,
+} from "electron";
 import { execFile } from "child_process";
 import os from "os";
 import path from "path";
@@ -15,6 +22,13 @@ import {
 } from "./aja-ipmi.js";
 import { powerOffTvuReceiver, type TvuPowerOffRequest } from "./tvu-ssh.js";
 import { sendWakeOnLan, type WakeRequest } from "./wake-on-lan.js";
+import {
+  findSavedDisplay,
+  placeWindow,
+  readWindowState,
+  toSavedDisplay,
+  writeWindowState,
+} from "./window-state.js";
 
 const { autoUpdater } = updater;
 const __filename = fileURLToPath(import.meta.url);
@@ -23,8 +37,63 @@ const execFileAsync = promisify(execFile);
 
 let mainWindow: BrowserWindow;
 
+function getWindowStatePath(): string {
+  return path.join(app.getPath("userData"), "window-state.json");
+}
+
+// Reopens the window on the display it was last on (or the main display if that one is
+// gone), in the same spot and size, and maximized if it was.
+function getRestoredWindowState(): {
+  bounds?: Rectangle;
+  isMaximized: boolean;
+} {
+  const saved = readWindowState(getWindowStatePath());
+  if (!saved) return { isMaximized: false };
+
+  const display =
+    findSavedDisplay(saved.display, screen.getAllDisplays()) ??
+    screen.getPrimaryDisplay();
+  return {
+    bounds: placeWindow(saved, display),
+    isMaximized: saved.isMaximized,
+  };
+}
+
+function trackWindowState(win: BrowserWindow): void {
+  let saveTimer: ReturnType<typeof setTimeout> | undefined;
+  // Tracked from events because a minimized window no longer reports itself maximized.
+  let maximized = win.isMaximized();
+
+  const save = (): void => {
+    clearTimeout(saveTimer);
+    const bounds = win.getNormalBounds();
+    writeWindowState(getWindowStatePath(), {
+      bounds,
+      display: toSavedDisplay(screen.getDisplayMatching(bounds)),
+      isMaximized: maximized,
+    });
+  };
+  const saveSoon = (): void => {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(save, 500);
+  };
+
+  win.on("move", saveSoon);
+  win.on("resize", saveSoon);
+  win.on("maximize", () => {
+    maximized = true;
+    saveSoon();
+  });
+  win.on("unmaximize", () => {
+    maximized = false;
+    saveSoon();
+  });
+  win.on("close", save);
+}
+
 function createWindow(): void {
   const appTitle = `Wake Up Support ${app.getVersion()}`;
+  const restored = getRestoredWindowState();
 
   mainWindow = new BrowserWindow({
     title: appTitle,
@@ -32,6 +101,8 @@ function createWindow(): void {
     height: 720,
     minWidth: 820,
     minHeight: 600,
+    ...restored.bounds,
+    show: false,
     icon: path.join(__dirname, "../ui/logo.ico"),
     webPreferences: {
       preload: path.join(__dirname, "preload.js"),
@@ -39,6 +110,12 @@ function createWindow(): void {
   });
 
   mainWindow.setMenuBarVisibility(false);
+
+  trackWindowState(mainWindow);
+  // Created hidden at the restored position so it appears there directly.
+  if (restored.isMaximized) mainWindow.maximize();
+  mainWindow.show();
+
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
     void shell.openExternal(url);
     return { action: "deny" };
@@ -56,8 +133,8 @@ void app.whenReady().then(() => {
     // Update checks fail during local development and before publish config is finalized.
   });
 
-  autoUpdater.on("update-available", () => {
-    mainWindow.webContents.send("update-available");
+  autoUpdater.on("update-available", (info) => {
+    mainWindow.webContents.send("update-available", info.version);
   });
 
   autoUpdater.on("download-progress", (p) => {

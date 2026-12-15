@@ -126,7 +126,7 @@ type Api = {
   ) => Promise<SystemStatusResult[]>;
   scanLocalNetwork: () => Promise<NetworkScanResult>;
   openDocs: () => void;
-  onUpdateAvailable: (cb: () => void) => void;
+  onUpdateAvailable: (cb: (version: string) => void) => void;
   onUpdateProgress: (cb: (progress: number) => void) => void;
   onUpdateReady: (cb: () => void) => void;
   downloadUpdate: () => void;
@@ -2196,9 +2196,9 @@ const updateProgress = document.getElementById(
 ) as HTMLProgressElement;
 const updateToast = document.getElementById("update-toast")!;
 
-window.api.onUpdateAvailable(() => {
+window.api.onUpdateAvailable((version: string) => {
   updateToast.classList.remove("hidden");
-  updateText.textContent = "";
+  updateText.textContent = `Version ${version} is ready to download.`;
   updateProgress.classList.add("hidden");
   updateBtn.classList.add("hidden");
   updateDownloadBtn.classList.remove("hidden");

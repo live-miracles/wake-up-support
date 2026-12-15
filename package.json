@@ -13,7 +13,7 @@
     "css:build": "npx tailwindcss -i ./ui/input.css -o ./ui/dist/output.css",
     "format": "biome format --write .",
     "format:check": "biome format .",
-    "test": "npm run build",
+    "test": "npm run build && node --test \"dist/**/*.test.js\"",
     "prepare": "husky",
     "lint": "oxlint"
   },
@@ -41,6 +41,7 @@
     },
     "files": [
       "dist/**/*",
+      "!dist/**/*.test*.js",
       "ui/**/*"
     ],
     "extraResources": [
