@@ -157,8 +157,14 @@
     font-weight: 600;
   }
   .btn-primary:hover:not(:disabled) {
+    /* Keep the gradient: the generic .btn:hover would turn it grey. */
+    background: linear-gradient(
+      135deg,
+      var(--color-sun-yellow),
+      var(--color-sun-orange)
+    );
     border-color: var(--color-primary-hover);
-    filter: brightness(1.1);
+    filter: brightness(1.08);
   }
 
   .btn-outline {
